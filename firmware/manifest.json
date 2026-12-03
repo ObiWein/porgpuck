@@ -18,8 +18,8 @@
   {
    "offset": 65536,
    "path": "openpuck.bin",
-   "size": 950384,
-   "sha256": "be6eb2ded8525194df8d2fec035ed927b090aaf3234bf277a0f1e3bb46b8c745"
+   "size": 950784,
+   "sha256": "b1a26e1c2add31b039917f8d2a64b763fef286d732107b896cfd2b1b41ddbddb"
   }
  ]
 }

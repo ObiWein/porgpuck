@@ -128,3 +128,8 @@ footer .disclaimer { margin-bottom: 16px; }
 .toc { padding: 16px 24px; }
 .toc ul { margin: 0; }
 .toc li { margin-bottom: 4px; }
+
+/* Porg build: which device (Life Puck -> PorgPuck, Waveshare knob -> PorgDial). */
+.device-pick { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 14px; margin: 16px 0; background: var(--sunk); }
+.device-pick legend { font-weight: 700; padding: 0 6px; }
+.device-pick .check { margin: 8px 0 0; font-weight: 400; }

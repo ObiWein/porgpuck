@@ -14,7 +14,7 @@
 //   isButtonHeld, waitForButtonRelease, waitForPuck, safeDisconnect, resetToApp, setLatchHold,
 //   prepareFlash, readFlashVerified, writeImagesVerified, sha256Hex, sleep.
 import {
-  BUTTON_RELEASE_TIMEOUT_MS, BUTTON_SETTLE_MS, FLASH_SIZE,
+  BUTTON_RELEASE_TIMEOUT_MS, BUTTON_SETTLE_MS, CH340_VID, DEVICES, deviceForBackupSize,
   PUCK_SETTLE_MS, PUCK_WAIT_TIMEOUT_MS,
 } from "./constants.js";
 import {
@@ -33,10 +33,12 @@ import { sleep } from "./transport.js";
  *   called from the Connect click).
  * @returns {object} deps
  */
-export function defaultDeps({ serial, requestPort, fetch = globalThis.fetch?.bind(globalThis), baseUrl = "firmware/" }) {
+export function defaultDeps({ serial, requestPort, fetch = globalThis.fetch?.bind(globalThis), baseUrl }) {
   return {
-    fetchFirmware: () => fetchFirmware(fetch, baseUrl),
+    // Each device's firmware lives in its own folder (DEVICES[...].firmwareDir).
+    fetchFirmware: (device = DEVICES.puck) => fetchFirmware(fetch, baseUrl ?? device.firmwareDir, device),
     requestPort,
+    portInfo: (port) => (typeof port?.getInfo === "function" ? port.getInfo() : {}),
     openLoader,
     holdPower,
     isButtonHeld,
@@ -93,14 +95,56 @@ export async function connectPuck(port, { ui, deps, signal, session = { conn: nu
   return { runningOpenPuck: false, ...second };
 }
 
-function assertCompatibleFlash(info) {
+/**
+ * Ask for a port until the user picks one that can be the device. Picking the
+ * knob's CH340 side (its second chip: the USB-C plug is the wrong way round)
+ * shows the Connect screen again with a flip-the-plug message.
+ * @returns {Promise<object>} the chosen port
+ */
+async function pickPort({ ui, deps, device, details = {} }) {
+  for (;;) {
+    const port = await deps.requestPort();
+    const info = deps.portInfo ? deps.portInfo(port) : {};
+    if (info?.usbVendorId !== CH340_VID) return port;
+    ui.show("connect", { ...details, ...(device.hasLatch ? { notThisDevice: true } : { flip: true }) });
+  }
+}
+
+/**
+ * Connect to a device without a power latch (the Waveshare knob): one connect,
+ * no button to hold.
+ */
+export async function connectPlain(port, { ui, deps, session = { conn: null }, device }) {
+  ui.show("connecting", {});
+  let conn;
+  try {
+    conn = await deps.openLoader(port);
+  } catch (e) {
+    throw new Error(`Couldn't talk to the ${device.word} (${e && e.message ? e.message : e}). ` +
+      "Unplug it, turn the USB-C plug over at the knob, and try again. Nothing was written.");
+  }
+  session.conn = conn;
+  return { runningOpenPuck: true, ...conn };
+}
+
+function connectDevice(port, { ui, deps, signal, session, device }) {
+  return device.hasLatch
+    ? connectPuck(port, { ui, deps, signal, session })
+    : connectPlain(port, { ui, deps, session, device });
+}
+
+function assertCompatibleFlash(info, device = DEVICES.puck) {
   const flashId = info.flashId >>> 0;
   const capacity = (flashId >>> 16) & 0xff;
   const type = (flashId >>> 8) & 0xff;
   const manufacturer = flashId & 0xff;
-  if (capacity !== 0x16 || type === 0xff || manufacturer === 0x00 || manufacturer === 0xff) {
+  if (info.chipName && info.chipName !== device.chip) {
+    throw new Error(`This is an ${info.chipName}, not a ${device.device} (${device.chip}). ` +
+      "Check you picked the right device. Nothing was written.");
+  }
+  if (capacity !== device.capacityCode || type === 0xff || manufacturer === 0x00 || manufacturer === 0xff) {
     throw new Error(
-      `This puck has an unexpected flash chip (ID 0x${flashId.toString(16)}). Nothing was written.`);
+      `This ${device.word} has an unexpected flash chip (ID 0x${flashId.toString(16)}). Nothing was written.`);
   }
 }
 
@@ -126,14 +170,16 @@ async function executeSteps({ steps, session, ui, deps, signal }) {
 // true keeps the power latch held, so OpenPuck starts by itself; false clears the hold
 // OpenPuck leaves behind, so the restored original software can switch the puck off
 // (the puck switches off at the reset and the user presses the power button).
-async function finishUp({ session, ui, deps, details, latchHold }) {
+async function finishUp({ session, ui, deps, details, latchHold, device = DEVICES.puck }) {
   ui.show("finishing", {});
   const notes = [];
   const why = (e) => (e && e.message ? e.message : String(e));
-  try {
-    await deps.setLatchHold(session.conn.loader, latchHold);
-  } catch (e) {
-    notes.push(`couldn't ${latchHold ? "set" : "clear"} the power latch hold: ${why(e)}`);
+  if (device.hasLatch) {
+    try {
+      await deps.setLatchHold(session.conn.loader, latchHold);
+    } catch (e) {
+      notes.push(`couldn't ${latchHold ? "set" : "clear"} the power latch hold: ${why(e)}`);
+    }
   }
   try {
     await deps.resetToApp(session.conn.transport);
@@ -179,11 +225,12 @@ async function fail(error, { session, ui, deps, resume }) {
  * The full install: verify firmware, connect, back up, write, verify, reset.
  * Nothing is written before the backup is verified, checked and the user has
  * confirmed it is saved. Never throws; resolves with a result object.
- * @param {{ui: object, deps: object, signal?: AbortSignal, now?: () => Date}} options
+ * @param {{ui: object, deps: object, signal?: AbortSignal, now?: () => Date, device?: object}} options
+ *   `device` is one of DEVICES (default: the Life Puck).
  * @returns {Promise<{ok: true, fileName: string, backupSha256: string} |
  *   {ok: false, error: Error, writeStarted: boolean, resume: (null|(() => Promise<object>))}>}
  */
-export async function runInstall({ ui, deps, signal, now = () => new Date() }) {
+export async function runInstall({ ui, deps, signal, now = () => new Date(), device = DEVICES.puck }) {
   const session = { conn: null, writeStarted: false, nextStep: 0 };
   let steps = null;
   let doneInfo = null;
@@ -192,7 +239,7 @@ export async function runInstall({ ui, deps, signal, now = () => new Date() }) {
     try {
       await executeSteps({ steps, session, ui, deps, signal });
       await finishUp({
-        session, ui, deps, latchHold: true,
+        session, ui, deps, latchHold: true, device,
         details: { kind: "install", ...doneInfo, startsByItself: true },
       });
       return { ok: true, ...doneInfo };
@@ -203,33 +250,33 @@ export async function runInstall({ ui, deps, signal, now = () => new Date() }) {
 
   try {
     ui.show("firmware", {});
-    const firmware = await deps.fetchFirmware();
+    const firmware = await deps.fetchFirmware(device);
     ui.show("connect", { version: firmware.manifest.version });
-    const port = await deps.requestPort();
-    await connectPuck(port, { ui, deps, signal, session });
+    const port = await pickPort({ ui, deps, device, details: { version: firmware.manifest.version } });
+    await connectDevice(port, { ui, deps, signal, session, device });
 
     ui.show("prepare", {});
     const info = await deps.prepareFlash(session.conn.loader);
-    assertCompatibleFlash(info);
+    assertCompatibleFlash(info, device);
 
     ui.show("backup", {});
-    const backup = await deps.readFlashVerified(session.conn.loader, 0, FLASH_SIZE, {
+    const backup = await deps.readFlashVerified(session.conn.loader, 0, device.flashSize, {
       signal,
       onProgress: (done, total) => ui.progress(done, total, "Reading your backup"),
     });
-    const check = checkBackup(backup);
+    const check = checkBackup(backup, device.flashSize);
     if (!check.ok) {
       throw new Error(`The backup doesn't look right (${check.problems.join("; ")}). Nothing was written.`);
     }
 
-    const fileName = backupFileName(info.mac, now());
+    const fileName = backupFileName(info.mac, now(), device.backupPrefix);
     const backupSha256 = await deps.sha256Hex(backup);
     ui.show("save-backup", { fileName, sha256: backupSha256 });
     await ui.saveBackup(fileName, backup, backupSha256);
     await ui.confirmBackupSaved();
     // Only after the line above may anything be written or erased.
 
-    const plan = planInstall({ backup, parts: firmware.parts });
+    const plan = planInstall({ backup, parts: firmware.parts, flashSize: device.flashSize });
     steps = plan.steps;
     doneInfo = { fileName, backupSha256, version: firmware.manifest.version, layoutChanged: plan.layoutChanged };
     return await rest();
@@ -239,12 +286,15 @@ export async function runInstall({ ui, deps, signal, now = () => new Date() }) {
 }
 
 /**
- * Restore a full 4 MiB backup file to the puck. Never throws.
+ * Restore a full backup file (4 MiB Life Puck, 16 MiB knob) to its device. Never throws.
  * @param {Uint8Array} fileBytes
- * @param {{ui: object, deps: object, signal?: AbortSignal}} options
+ * @param {{ui: object, deps: object, signal?: AbortSignal, device?: object}} options
+ *   `device` defaults to the one whose flash size matches the file (else the Life Puck).
  * @returns {Promise<{ok: true} | {ok: false, error: Error, writeStarted: boolean, resume: (null|(() => Promise<object>))}>}
  */
-export async function runRestore(fileBytes, { ui, deps, signal }) {
+export async function runRestore(fileBytes, {
+  ui, deps, signal, device = deviceForBackupSize(fileBytes?.length) ?? DEVICES.puck,
+}) {
   const session = { conn: null, writeStarted: false, nextStep: 0 };
   const steps = [{ kind: "write", label: "Restoring your backup", address: 0, data: fileBytes }];
 
@@ -252,8 +302,12 @@ export async function runRestore(fileBytes, { ui, deps, signal }) {
     try {
       await executeSteps({ steps, session, ui, deps, signal });
       await finishUp({
-        session, ui, deps, latchHold: false,
-        details: { kind: "restore", hint: "If the puck stays off, press the power button." },
+        session, ui, deps, latchHold: false, device,
+        details: {
+          kind: "restore",
+          hint: device.hasLatch ? "If the puck stays off, press the power button."
+            : "The knob restarts by itself.",
+        },
       });
       return { ok: true };
     } catch (e) {
@@ -262,15 +316,15 @@ export async function runRestore(fileBytes, { ui, deps, signal }) {
   };
 
   try {
-    const check = checkBackup(fileBytes);
+    const check = checkBackup(fileBytes, device.flashSize);
     if (!check.ok) {
-      throw new Error(`This file isn't a full backup of the puck (${check.problems.join("; ")}). Nothing was written.`);
+      throw new Error(`This file isn't a full backup of the ${device.word} (${check.problems.join("; ")}). Nothing was written.`);
     }
     ui.show("connect", {});
-    const port = await deps.requestPort();
-    await connectPuck(port, { ui, deps, signal, session });
+    const port = await pickPort({ ui, deps, device });
+    await connectDevice(port, { ui, deps, signal, session, device });
     ui.show("prepare", {});
-    assertCompatibleFlash(await deps.prepareFlash(session.conn.loader));
+    assertCompatibleFlash(await deps.prepareFlash(session.conn.loader), device);
     return await rest();
   } catch (e) {
     return fail(e, { session, ui, deps, resume: null });

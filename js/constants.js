@@ -5,8 +5,44 @@ export const USB_VID = 0x303a;
 export const USB_PID = 0x1001;
 export const USB_FILTERS = [{ usbVendorId: USB_VID, usbProductId: USB_PID }];
 
-/** Flash capacity required by the firmware and full-backup format. */
+/**
+ * Porg build: the Waveshare knob's other USB side. Its USB-C port reaches the
+ * ESP32-S3 (303a:1001) one way round and the board's second chip, an ESP32
+ * behind a WCH CH340 adapter (1a86:7523), the other way. The Connect picker
+ * lists the CH340 too, so a wrong-way plug can be spotted and the user told
+ * to turn it over, instead of the knob just missing from the list.
+ */
+export const CH340_VID = 0x1a86;
+export const CH340_PID = 0x7523;
+export const PICKER_FILTERS = [...USB_FILTERS, { usbVendorId: CH340_VID, usbProductId: CH340_PID }];
+
+/** Flash capacity required by the firmware and full-backup format (the Life Puck). */
 export const FLASH_SIZE = 4 * 1024 * 1024;
+
+/**
+ * The devices the installer supports. Porg build: PorgPuck on the MetalFab Life
+ * Puck, PorgDial on the Waveshare ESP32-S3 knob. Both use the chip's built-in
+ * USB-Serial-JTAG (303a:1001), so one USB filter covers both.
+ *   capacityCode: JEDEC capacity byte of the flash (0x16 = 4 MB, 0x18 = 16 MB)
+ *   hasLatch: the Life Puck's power latch and button (the knob has neither)
+ */
+export const DEVICES = {
+  puck: {
+    id: "puck", product: "PorgPuck", device: "Life Puck", word: "puck",
+    chip: "ESP32-C3", flashSize: FLASH_SIZE, capacityCode: 0x16, hasLatch: true,
+    firmwareDir: "firmware/", backupPrefix: "life-puck-backup", guide: "guide.html",
+  },
+  dial: {
+    id: "dial", product: "PorgDial", device: "Waveshare knob", word: "knob",
+    chip: "ESP32-S3", flashSize: 16 * 1024 * 1024, capacityCode: 0x18, hasLatch: false,
+    firmwareDir: "firmware/dial/", backupPrefix: "waveshare-knob-backup", guide: "guide.html#dial",
+  },
+};
+
+/** The device a full backup belongs to, by its size; null if it matches none. */
+export function deviceForBackupSize(size) {
+  return Object.values(DEVICES).find((d) => d.flashSize === size) ?? null;
+}
 
 export const PARTITION_TABLE_OFFSET = 0x8000;
 /** Bytes of the partition table compared to detect a layout change. */

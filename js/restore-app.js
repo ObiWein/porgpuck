@@ -1,13 +1,13 @@
 // Page wiring for restore.html. Same shape as app.js: check support, then load the flow
 // dynamically, let the user pick a backup file, and run flow.runRestore. No protocol logic.
 import { checkSupport } from "./support.js";
-import { USB_FILTERS } from "./constants.js";
+import { PICKER_FILTERS, deviceForBackupSize } from "./constants.js";
 import { LINKS, createCues, createPortBridge, createView, el, guardUnload, wireLog } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 const refs = { main: $("main"), status: $("status"), logBox: $("log") };
 const cues = createCues();
-const bridge = createPortBridge(navigator.serial, USB_FILTERS);
+const bridge = createPortBridge(navigator.serial, PICKER_FILTERS);
 let controller = new AbortController();
 let last = null;
 let flow = null;
@@ -26,7 +26,9 @@ function updateStart() { $("start").disabled = !(backup && $("ack").checked); }
 async function finished(promise) { last = await promise; }
 function run() {
   controller = new AbortController();
-  return finished(flow.runRestore(backup, { ui: view, deps, signal: controller.signal }));
+  const device = deviceForBackupSize(backup.length);   // the file's size says which device
+  view.setDevice(device);
+  return finished(flow.runRestore(backup, { ui: view, deps, signal: controller.signal, device }));
 }
 
 // Read the chosen file and show any problems right away.
@@ -38,13 +40,16 @@ async function onFile(event, checkBackup) {
   problems.replaceChildren();
   if (!file) return;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const check = checkBackup(bytes);
+  // A Life Puck backup is 4 MiB, a Waveshare knob backup 16 MiB.
+  const device = deviceForBackupSize(bytes.length);
+  const check = device ? checkBackup(bytes, device.flashSize)
+    : { ok: false, problems: [`size is ${bytes.length} bytes; a Life Puck backup is 4 MiB, a knob backup 16 MiB`] };
   if (check.ok) {
     backup = bytes;
     updateStart();
-    problems.append(el("p", { class: "ok" }, `${file.name} looks like a full backup.`));
+    problems.append(el("p", { class: "ok" }, `${file.name} looks like a full ${device.device} backup.`));
   } else {
-    problems.append(el("p", { class: "alert" }, "This file isn't a full backup of the puck:"),
+    problems.append(el("p", { class: "alert" }, "This file isn't a full backup of a puck or a knob:"),
       el("ul", {}, check.problems.map((p) => el("li", {}, p))));
   }
 }
@@ -53,7 +58,7 @@ async function main() {
   const support = checkSupport();
   if (!support.ok) {
     view.log(`unsupported: ${support.reason}`);
-    view.showMessage("This browser can't restore your puck", [
+    view.showMessage("This browser can't restore your device", [
       el("p", {}, support.message),
       support.reason === "mobile" ? null : el("p", {}, "Get ", el("a", { href: LINKS.firefox }, "Firefox"), " (free), then open this page in it. On Windows or Linux, Chrome and Edge work too."),
     ]);

@@ -1,0 +1,25 @@
+{
+ "name": "PorgDial",
+ "version": "1.0",
+ "chip": "ESP32-S3",
+ "parts": [
+  {
+   "offset": 0,
+   "path": "bootloader.bin",
+   "size": 18880,
+   "sha256": "042e9f28c9072bce411980375122682769c49d60f18fabb9a15c62cf21dc43da"
+  },
+  {
+   "offset": 32768,
+   "path": "partition-table.bin",
+   "size": 3072,
+   "sha256": "fd8026bff850ca0dee41c41305160317fffe604dda30a9bd5a701ac82d96fa17"
+  },
+  {
+   "offset": 65536,
+   "path": "openpuck.bin",
+   "size": 1399568,
+   "sha256": "01e2461bb5c04b5ac3f9f0ec43f3a9662717831c742eebb624fd464a0fb76f14"
+  }
+ ]
+}

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>PorgPuck guide</title>
+<title>PorgPuck and PorgDial guide</title>
 <link rel="icon" href="img/porgpuck-avatar.png" type="image/png">
 <link rel="apple-touch-icon" href="img/porgpuck-avatar.png">
 <link rel="stylesheet" href="css/style.css">
@@ -32,6 +32,7 @@
       <li><a href="#power">The power button</a></li>
       <li><a href="#timer">The timer</a></li>
       <li><a href="#settings">Settings</a></li>
+      <li><a href="#dial">PorgDial (Waveshare knob)</a></li>
       <li><a href="#trouble">Troubleshooting</a></li>
       <li><a href="#about">About PorgPuck and OpenPuck</a></li>
     </ul>
@@ -81,11 +82,24 @@
   <ul>
     <li><strong>Players:</strong> one or two players. Changing it starts a new game.</li>
     <li><strong>Face opponent</strong> (two players only): turns the top half around for the player across from you.</li>
+    <li><strong>Show -/+</strong> (two players only): shows or hides the &minus; and + marks. Tapping the sides still counts when they're hidden.</li>
     <li><strong>Base HP:</strong> each player's base HP, from 1 to 99. Hold &minus; or + to change it quickly.</li>
     <li><strong>Colors:</strong> each player's background and number colors, with porg presets (white, orange and gray) and custom colors.</li>
     <li><strong>Brightness, Battery, Timer length, Auto-off:</strong> screen brightness, how the battery shows, the timer's length, and when the puck turns itself off.</li>
   </ul>
   <p>The software version (for example &ldquo;PorgPuck v1.0&rdquo;) shows at the bottom of Settings.</p>
+
+  <h2 id="dial">PorgDial (Waveshare knob)</h2>
+  <p>PorgDial is PorgPuck for the Waveshare ESP32-S3 1.8&Prime; knob display. Everything above works the same, with a few differences:</p>
+  <ul>
+    <li><strong>The dial counts.</strong> Turn it clockwise to add damage (red) and counter-clockwise to heal (green), one per click. Tapping still works too.</li>
+    <li><strong>Two players:</strong> the dial changes one player at a time. A round orange arrow on the line between the halves points at that player, and a line along the edge of their half shows it too. Tap the arrow, or tap the other player's big number, to switch. Tapping a number never changes it.</li>
+    <li><strong>Lists:</strong> in Settings, History and Colors, the dial scrolls. Clockwise moves down.</li>
+    <li><strong>Vibration</strong> (in Settings, off at first): a buzz on each click of the dial, and a longer one when a base is destroyed.</li>
+    <li><strong>No power button.</strong> With Auto-off on, the knob goes to sleep when idle. A touch or a turn of the dial wakes it, back to your game.</li>
+    <li><strong>Defeat:</strong> in one player the crying porg fills the whole screen until you heal.</li>
+  </ul>
+  <p>The software version shows as &ldquo;PorgDial v1.0&rdquo; at the bottom of Settings.</p>
 
   <h2 id="trouble">Troubleshooting</h2>
   <h3>Installing</h3>
@@ -96,6 +110,7 @@
     <li><strong>The backup keeps failing.</strong> Try another cable or USB port.</li>
     <li><strong>An error appeared while writing.</strong> Don't unplug the puck. Click <strong>Try again</strong>, or use the <a href="restore.html">restore page</a> with your backup file.</li>
     <li><strong>The puck stays dark after installing.</strong> Press the power button.</li>
+    <li><strong>My knob is not in the list, or shows as &ldquo;USB Serial&rdquo;.</strong> The knob's USB-C port reaches its main chip only one way round. Unplug it at the knob, turn the plug over, and plug it back in. If it still isn't there, hold the knob's BOOT button while plugging it in, then let go.</li>
   </ul>
   <h3>Using the puck</h3>
   <ul>

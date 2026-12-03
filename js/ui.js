@@ -3,6 +3,8 @@
 // confirmBackupSaved). createCues() plays tones and speech. createPortBridge() connects the
 // Connect button's click to the promise the flow awaits. guardUnload() warns before leaving.
 
+import { DEVICES } from "./constants.js";
+
 export const LINKS = {
   repo: "https://github.com/wavemoran/openpuck",
   firefox: "https://www.mozilla.org/firefox/new/",
@@ -197,6 +199,10 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
   let confirm = null;
   let saved = null;
   let retryButton = null;
+  // The device being installed or restored (DEVICES.puck or DEVICES.dial): names it
+  // in the text and picks the steps it needs. Set by the page before the flow runs.
+  let dev = DEVICES.puck;
+  const W = () => dev.word;   // "puck" / "knob"
 
   function log(line) {
     // Local time, matching the time in the backup file name.
@@ -230,7 +236,7 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
     const paint = (on) => {
       text.textContent = on
         ? "Sound is on. The page will tell you out loud when to hold the power button and when to let go."
-        : "Sound is off. If your puck still has its original software, you'll hold its power button while looking at the puck, and the page can tell you out loud when to let go. Turn on sound if you'd like that.";
+        : "Sound is off. Life Puck only: if your puck still has its original software, you'll hold its power button while looking at the puck, and the page can tell you out loud when to let go. Turn on sound if you'd like that.";
     };
     cues.subscribe(paint);
     paint(cues.isOn());
@@ -289,14 +295,34 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
       bridge.pick().then((outcome) => {
         button.disabled = false;
         msg.textContent = outcome === "canceled"
-          ? "No puck was chosen. Click Connect and pick the puck from the list (USB JTAG/serial debug unit)." : "";
+          ? `No ${W()} was chosen. Click Connect and pick the ${W()} from the list (USB JTAG/serial debug unit).` : "";
       });
     });
-    render("Connect your puck", [
-      para("Plug the puck into this computer and turn it on. Then click Connect and choose the puck ",
-        el("strong", {}, "(USB JTAG/serial debug unit)"), "."),
-      para("If the puck isn't in the list, try a different USB-C cable. Some cables only charge."),
-      d.version ? el("p", { class: "note" }, `PorgPuck version ${d.version} is ready to install.`) : null,
+    const howTo = dev.hasLatch
+      ? [para("Plug the puck into this computer and turn it on. Then click Connect and choose the puck ",
+          el("strong", {}, "(USB JTAG/serial debug unit)"), "."),
+        para("If the puck isn't in the list, try a different USB-C cable. Some cables only charge.")]
+      : [para("Plug the knob into this computer. Then click Connect and choose the knob ",
+          el("strong", {}, "(USB JTAG/serial debug unit)"), "."),
+        para(el("strong", {}, "The plug's direction matters."),
+          " The knob's USB-C port reaches its main chip only one way round. If the knob isn't in the list, ",
+          "or the list shows a \u201cUSB Serial\u201d device instead, unplug it at the knob, turn the plug over and plug it back in."),
+        para("Still not there? Hold the knob's BOOT button while you plug it in, then let go. ",
+          "Or try a different USB-C cable: some cables only charge.")];
+    // The flow came back here because the wrong USB device was picked.
+    const wrong = d.flip
+      ? el("p", { class: "alert" }, "The plug is the wrong way round. ",
+          "That was the knob's second chip, not the one PorgDial runs on. ",
+          el("strong", {}, "Unplug the cable at the knob, turn the USB-C plug over, plug it back in"),
+          ", then click Connect again and pick the USB JTAG/serial debug unit.")
+      : d.notThisDevice
+        ? el("p", { class: "alert" }, `That's a USB serial adapter, not a ${dev.device}. Click Connect and pick the `,
+            el("strong", {}, "USB JTAG/serial debug unit"), ".")
+        : null;
+    render(d.flip ? "Turn the plug over" : `Connect your ${W()}`, [
+      wrong,
+      ...howTo,
+      d.version ? el("p", { class: "note" }, `${dev.product} version ${d.version} is ready to install.`) : null,
       el("div", { class: "actions" }, button), msg,
     ], { cancel: true, id: "connect" });
   }
@@ -325,17 +351,18 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
     if (d.kind === "restore") {
       render("Your backup is restored", [
         para(d.hint),
-        para("The puck is back the way it was when you made the backup."),
+        para(`The ${W()} is back the way it was when you made the backup.`),
       ], { id: "done" });
       return;
     }
-    render("PorgPuck is installed.", [
-      para("PorgPuck starts by itself. If the screen stays dark, press the power button."),
+    render(`${dev.product} is installed.`, [
+      para(dev.hasLatch ? "PorgPuck starts by itself. If the screen stays dark, press the power button."
+        : "PorgDial starts by itself. Turn the dial to count damage."),
       para(el("strong", {}, "Keep your backup file"), d.fileName ? ` (${d.fileName})` : "",
         ". Store it somewhere safe and private. You need it to go back to the original software."),
-      para("You can unplug the puck now."),
+      para(`You can unplug the ${W()} now.`),
       el("div", { class: "actions" },
-        el("a", { class: "btn primary big", href: LINKS.guide, target: "_blank", rel: "noopener" }, "Read the PorgPuck guide"),
+        el("a", { class: "btn primary big", href: dev.guide, target: "_blank", rel: "noopener" }, `Read the ${dev.product} guide`),
         el("a", { class: "btn secondary", href: LINKS.repo, target: "_blank", rel: "noopener" }, "Based on OpenPuck")),
     ], { id: "done" });
   }
@@ -343,12 +370,12 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
   function errorScreen(d) {
     retryButton = el("button", { type: "button", class: "btn primary big", onclick: handlers.retry }, "Try again");
     const kids = [];
-    if (d.dontUnplug) kids.push(el("p", { class: "alert" }, "Don't unplug the puck."));
+    if (d.dontUnplug) kids.push(el("p", { class: "alert" }, `Don't unplug the ${W()}.`));
     kids.push(para(d.message));
     if (d.dontUnplug) {
       kids.push(para(install
-        ? "The puck may not work right now. Try again, or put the original software back with your backup file."
-        : "The restore didn't finish. Keep the puck plugged in and try again."));
+        ? `The ${W()} may not work right now. Try again, or put the original software back with your backup file.`
+        : `The restore didn't finish. Keep the ${W()} plugged in and try again.`));
     }
     if (d.pointToRestore && install) {
       kids.push(para(link("restore.html", "Restore your backup"), " to put the original software back."));
@@ -359,9 +386,9 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
   }
 
   const SCREENS = {
-    firmware: () => render("Getting ready", [para("Checking the PorgPuck files. This takes a few seconds.")], { id: "firmware" }),
+    firmware: () => render("Getting ready", [para(`Checking the ${dev.product} files. This takes a few seconds.`)], { id: "firmware" }),
     connect: connectScreen,
-    connecting: () => render("Connecting", [para("Talking to the puck. This takes a few seconds.")], { id: "connecting" }),
+    connecting: () => render("Connecting", [para(`Talking to the ${W()}. This takes a few seconds.`)], { id: "connecting" }),
     hold: () => render("Press and hold the power button. Keep holding it.", [
       svg(HOLD_SVG),
       el("p", { class: "sound-row" }, soundButton(["Sound off", "Sound on"], "quiet sound-toggle")),
@@ -374,19 +401,20 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
       el("p", { class: "sound-row" }, soundButton(["Sound off", "Sound on"], "quiet sound-toggle")),
       para("The puck is connected. Let go of the power button."),
     ], { cancel: true, id: "release" }),
-    prepare: () => render("Checking the puck", [para("Making sure this is the right kind of puck.")], { id: "prepare" }),
-    backup: () => render("Backing up your puck", [
-      para("This saves a copy of everything on the puck. It takes about a minute. Keep the puck plugged in."),
+    prepare: () => render(`Checking the ${W()}`, [para(`Making sure this is a ${dev.device}.`)], { id: "prepare" }),
+    backup: () => render(`Backing up your ${W()}`, [
+      para(`This saves a copy of everything on the ${W()}. It takes ${dev.hasLatch ? "about a minute" : "a few minutes"}. ` +
+        `Keep the ${W()} plugged in.`),
       progressBlock(),
     ], { cancel: true, id: "backup" }),
     "save-backup": saveScreen,
-    writing: () => render(install ? "Installing PorgPuck" : "Restoring your backup", [
-      el("p", { class: "alert" }, "Don't unplug the puck."),
+    writing: () => render(install ? `Installing ${dev.product}` : "Restoring your backup", [
+      el("p", { class: "alert" }, `Don't unplug the ${W()}.`),
       para("Writing and checking the files. This takes a minute or two."),
       progressBlock(),
     ], { id: "writing" }),
     finishing: () => render("Finishing up", [
-      el("p", { class: "alert" }, "Don't unplug the puck yet."), para("Restarting the puck.")], { id: "finishing" }),
+      el("p", { class: "alert" }, `Don't unplug the ${W()} yet.`), para(`Restarting the ${W()}.`)], { id: "finishing" }),
     done: doneScreen,
     error: errorScreen,
   };
@@ -404,6 +432,8 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
 
   return {
     log,
+    /** Which device the screens talk about (DEVICES.puck or DEVICES.dial). */
+    setDevice(device) { dev = device; log(`device: ${device.product} (${device.device})`); },
     /** Show a standalone screen (used for "unsupported" and load failures). */
     showMessage(title, nodes) { render(title, nodes, { id: "message" }); },
     /** Hide the Try again button (used when starting over would be unsafe). */

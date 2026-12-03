@@ -1,7 +1,7 @@
 // Pure helpers for flash images: backup checks, partition tables, install planning,
 // and the firmware manifest.
 import {
-  FLASH_SIZE, IMAGE_MAGIC, PARTITION_ENTRY_SIZE, PARTITION_MAGIC, PARTITION_TABLE_COMPARE_LEN,
+  DEVICES, FLASH_SIZE, IMAGE_MAGIC, PARTITION_ENTRY_SIZE, PARTITION_MAGIC, PARTITION_TABLE_COMPARE_LEN,
   PARTITION_TABLE_OFFSET, PARTITION_TYPE_DATA,
 } from "./constants.js";
 import { sha256Hex } from "./hash.js";
@@ -9,12 +9,13 @@ import { sha256Hex } from "./hash.js";
 /**
  * Check that bytes look like a full flash backup (same checks as tools/flash.py).
  * @param {Uint8Array} data
+ * @param {number} [flashSize] the device's whole flash (default: the Life Puck's 4 MiB)
  * @returns {{ok: boolean, problems: string[]}}
  */
-export function checkBackup(data) {
+export function checkBackup(data, flashSize = FLASH_SIZE) {
   const problems = [];
-  if (!data || data.length !== FLASH_SIZE) {
-    problems.push(`size is ${data ? data.length : 0} bytes, expected ${FLASH_SIZE}`);
+  if (!data || data.length !== flashSize) {
+    problems.push(`size is ${data ? data.length : 0} bytes, expected ${flashSize}`);
   } else if (data[0] !== IMAGE_MAGIC) {
     problems.push("no bootloader image at offset 0");
   } else if (data[PARTITION_TABLE_OFFSET] !== PARTITION_MAGIC[0] ||
@@ -69,13 +70,13 @@ function sameBytes(a, b) {
  * Work out what to write. Mirrors tools/flash.py cmd_flash: if the partition
  * table on the puck differs from the new one, every data partition of the new
  * table is cleared first (written as 0xFF).
- * @param {{backup: Uint8Array, parts: {offset: number, data: Uint8Array, path?: string}[]}} input
+ * @param {{backup: Uint8Array, parts: {offset: number, data: Uint8Array, path?: string}[], flashSize?: number}} input
  * @returns {{layoutChanged: boolean, steps: {kind: "erase"|"write", label: string, address: number, data: Uint8Array}[]}}
  */
-export function planInstall({ backup, parts }) {
+export function planInstall({ backup, parts, flashSize = FLASH_SIZE }) {
   const table = parts.find((p) => p.offset === PARTITION_TABLE_OFFSET);
   if (!table) throw new Error("The firmware has no partition table at 0x8000.");
-  const check = checkBackup(backup);
+  const check = checkBackup(backup, flashSize);
   if (!check.ok) throw new Error(`Not a full flash backup: ${check.problems.join("; ")}`);
 
   const wanted = new Uint8Array(PARTITION_TABLE_COMPARE_LEN).fill(0xff);
@@ -87,7 +88,7 @@ export function planInstall({ backup, parts }) {
   if (layoutChanged) {
     for (const p of dataPartitions(table.data)) {
       if (p.size === 0) continue;
-      if (p.offset + p.size > FLASH_SIZE) {
+      if (p.offset + p.size > flashSize) {
         throw new Error(`Partition ${p.label || p.offset.toString(16)} does not fit in flash.`);
       }
       steps.push({
@@ -115,30 +116,32 @@ const pad2 = (n) => String(n).padStart(2, "0");
  * File name for a backup download.
  * @param {string|ArrayLike<number>} mac "aa:bb:cc:dd:ee:ff" or 6 bytes
  * @param {Date} [date] local time is used
+ * @param {string} [prefix] the device's backup name (default: the Life Puck's)
  * @returns {string} e.g. life-puck-backup-aabbccddeeff-20261109-153000.bin
  */
-export function backupFileName(mac, date = new Date()) {
+export function backupFileName(mac, date = new Date(), prefix = DEVICES.puck.backupPrefix) {
   const hex = typeof mac === "string"
     ? mac.toLowerCase().replace(/[^0-9a-f]/g, "")
     : Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
   const stamp = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}` +
     `-${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}`;
-  return `life-puck-backup-${hex ? hex + "-" : ""}${stamp}.bin`;
+  return `${prefix}-${hex ? hex + "-" : ""}${stamp}.bin`;
 }
 
 /**
  * Validate a firmware manifest object and return a normalized copy.
  * @param {unknown} json
+ * @param {{chip: string, flashSize: number}} [device] the device it must be for (default: the Life Puck)
  * @returns {{name: string, version: string, chip: string,
  *   parts: {offset: number, path: string, size: number, sha256: string}[]}}
  */
-export function parseFirmwareManifest(json) {
+export function parseFirmwareManifest(json, device = DEVICES.puck) {
   const fail = (msg) => { throw new Error(`Invalid firmware manifest: ${msg}`); };
   if (!json || typeof json !== "object" || Array.isArray(json)) fail("not an object");
   const { name, version, chip, parts } = json;
   if (typeof name !== "string" || !name) fail("missing name");
   if (typeof version !== "string" || !version) fail("missing version");
-  if (chip !== "ESP32-C3") fail(`unsupported chip ${JSON.stringify(chip)}`);
+  if (chip !== device.chip) fail(`unsupported chip ${JSON.stringify(chip)}`);
   if (!Array.isArray(parts) || parts.length === 0) fail("no parts");
   const out = parts.map((p, i) => {
     if (!p || typeof p !== "object") fail(`part ${i} is not an object`);
@@ -148,7 +151,7 @@ export function parseFirmwareManifest(json) {
       fail(`part ${i} has a bad path`);
     }
     if (!Number.isInteger(size) || size <= 0) fail(`part ${i} has a bad size`);
-    if (offset + size > FLASH_SIZE) fail(`part ${i} does not fit in flash`);
+    if (offset + size > device.flashSize) fail(`part ${i} does not fit in flash`);
     if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(sha256)) fail(`part ${i} has a bad sha256`);
     return { offset, path, size, sha256: sha256.toLowerCase() };
   });
@@ -164,15 +167,16 @@ export function parseFirmwareManifest(json) {
  * Fetch the manifest and every part from the same origin and verify size and SHA-256.
  * @param {(url: string) => Promise<{ok: boolean, status: number, json: Function, arrayBuffer: Function}>} fetchFn
  * @param {string} [baseUrl] directory holding manifest.json, with trailing slash
+ * @param {object} [device] the device it must be for (default: the Life Puck)
  * @returns {Promise<{manifest: object, parts: {offset: number, path: string, data: Uint8Array}[]}>}
  */
-export async function fetchFirmware(fetchFn, baseUrl = "firmware/") {
+export async function fetchFirmware(fetchFn, baseUrl = "firmware/", device = DEVICES.puck) {
   const get = async (name) => {
     const res = await fetchFn(baseUrl + name);
     if (!res.ok) throw new Error(`Could not download ${name} (HTTP ${res.status}).`);
     return res;
   };
-  const manifest = parseFirmwareManifest(await (await get("manifest.json")).json());
+  const manifest = parseFirmwareManifest(await (await get("manifest.json")).json(), device);
   const parts = [];
   for (const p of manifest.parts) {
     const data = new Uint8Array(await (await get(p.path)).arrayBuffer());

@@ -32,7 +32,7 @@ export function checkSupport(env = detectEnvironment()) {
     return {
       ok: false,
       reason: "mobile",
-      message: "Phones and tablets can't install PorgPuck. Please use a computer.",
+      message: "Phones and tablets can't install PorgPuck or PorgDial. Please use a computer.",
     };
   }
   if (!hasSerial) {
@@ -50,7 +50,7 @@ export function checkSupport(env = detectEnvironment()) {
       ok: false,
       reason: "mac-chromium",
       message: "On a Mac, please use Firefox. Chrome, Edge and other Chromium browsers on " +
-        "macOS lose data while reading the puck, so they can't make a complete backup.",
+        "macOS lose data while reading the device, so they can't make a complete backup.",
     };
   }
   return { ok: true, reason: "ok", message: "" };
