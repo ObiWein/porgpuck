@@ -40,16 +40,16 @@ async function onFile(event, checkBackup) {
   problems.replaceChildren();
   if (!file) return;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  // A Life Puck backup is 4 MiB, a Waveshare knob backup 16 MiB.
+  // A Life Puck backup is 4 MiB, a Waveshare knob backup 16 MiB, a Waveshare AMOLED backup 32 MiB.
   const device = deviceForBackupSize(bytes.length);
   const check = device ? checkBackup(bytes, device.flashSize)
-    : { ok: false, problems: [`size is ${bytes.length} bytes; a Life Puck backup is 4 MiB, a knob backup 16 MiB`] };
+    : { ok: false, problems: [`size is ${bytes.length} bytes; a Life Puck backup is 4 MiB, a knob backup 16 MiB, an AMOLED backup 32 MiB`] };
   if (check.ok) {
     backup = bytes;
     updateStart();
     problems.append(el("p", { class: "ok" }, `${file.name} looks like a full ${device.device} backup.`));
   } else {
-    problems.append(el("p", { class: "alert" }, "This file isn't a full backup of a puck or a knob:"),
+    problems.append(el("p", { class: "alert" }, "This file isn't a full backup of a puck, a knob or an AMOLED board:"),
       el("ul", {}, check.problems.map((p) => el("li", {}, p))));
   }
 }

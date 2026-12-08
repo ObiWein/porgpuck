@@ -32,10 +32,12 @@
     <h2 tabindex="-1">Before you start</h2>
     <p class="what"><strong>What is PorgPuck?</strong> Porg Depot's Star Wars: Unlimited build of OpenPuck, the free, open-source software for the Life Puck. It counts base damage up from 0 to each player's base HP, with porgs that cheer when you heal, cry when you take damage, and sob when your base is destroyed. One or two players, a game timer, history and colors.</p>
     <p class="what"><strong>What is PorgDial?</strong> The same thing for the Waveshare ESP32-S3 1.8&Prime; knob display: a bigger round screen, and you turn the dial around it to count damage, with an optional buzz on each click.</p>
+    <p class="what"><strong>Waveshare AMOLED 1.75&Prime;?</strong> PorgPuck also runs on the Waveshare ESP32-S3 1.75&Prime; round AMOLED board: the same touch counter on a bigger, brighter screen, with its power button and a BOOT button that opens the menu.</p>
     <fieldset class="device-pick">
       <legend>Which device are you installing on?</legend>
       <label class="check"><input type="radio" name="device" value="puck" checked> <span><strong>Life Puck</strong> (MetalFab Tokens) &rarr; PorgPuck</span></label>
       <label class="check"><input type="radio" name="device" value="dial"> <span><strong>Waveshare knob</strong> (ESP32-S3 1.8&Prime; knob display) &rarr; PorgDial</span></label>
+      <label class="check"><input type="radio" name="device" value="amoled"> <span><strong>Waveshare AMOLED 1.75&Prime;</strong> (ESP32-S3 round AMOLED) &rarr; PorgPuck</span></label>
     </fieldset>
     <p class="linkrow">
       <a class="btn secondary" id="guide-link" href="guide.html" target="_blank" rel="noopener">PorgPuck guide</a>
@@ -43,7 +45,7 @@
     <section class="caution" aria-labelledby="caution-title">
       <h3 id="caution-title">Unofficial software. Use at your own risk.</h3>
       <ul>
-        <li>PorgPuck and PorgDial are unofficial fan builds of OpenPuck, an open-source project. They are not made, supported or endorsed by MetalFab Tokens (the maker of the Life Puck) or Waveshare (the maker of the knob), and they can't help you with them.</li>
+        <li>PorgPuck and PorgDial are unofficial fan builds of OpenPuck, an open-source project. They are not made, supported or endorsed by MetalFab Tokens (the maker of the Life Puck) or Waveshare (the maker of the knob and the AMOLED board), and they can't help you with them.</li>
         <li>Installing replaces the software on your device. If something goes wrong, it can stop working (&ldquo;bricked&rdquo;). The backup and the <a href="restore.html">restore page</a> can usually bring it back, but there is no guarantee.</li>
         <li>It may void your warranty.</li>
         <li>Both are provided as is, without warranty of any kind (Apache License 2.0).</li>
@@ -52,9 +54,9 @@
     <p class="ack"><label class="check"><input type="checkbox" id="ack"> <span>I understand the risks and want to continue</span></label></p>
     <h3>What you need</h3>
     <ul class="plain">
-      <li>A charged puck or knob</li>
+      <li>A charged puck, knob or AMOLED board</li>
       <li>A USB-C cable that carries data (some cables only charge)</li>
-      <li>A computer with Firefox, or with Chrome or Edge on Windows or Linux. On a Mac it has to be <a href="https://www.mozilla.org/firefox/new/">Firefox</a>. It takes about 2 minutes on a puck, a few more on a knob.</li>
+      <li>A computer with Firefox, or with Chrome or Edge on Windows or Linux. On a Mac it has to be <a href="https://www.mozilla.org/firefox/new/">Firefox</a>. It takes about 2 minutes on a puck, a few more on a knob, and about 5 on the AMOLED board.</li>
     </ul>
     <p class="note">The installer first saves a backup of your device and won't continue until you have saved it. Keep that file private: it contains the original software, so don't share it or post it online. Don't unplug it while it is being written.</p>
     <div id="sound-note" class="sound-box"></div>

@@ -21,21 +21,28 @@ export const FLASH_SIZE = 4 * 1024 * 1024;
 
 /**
  * The devices the installer supports. Porg build: PorgPuck on the MetalFab Life
- * Puck, PorgDial on the Waveshare ESP32-S3 knob. Both use the chip's built-in
- * USB-Serial-JTAG (303a:1001), so one USB filter covers both.
- *   capacityCode: JEDEC capacity byte of the flash (0x16 = 4 MB, 0x18 = 16 MB)
- *   hasLatch: the Life Puck's power latch and button (the knob has neither)
+ * Puck, PorgDial on the Waveshare ESP32-S3 knob, and PorgPuck on the Waveshare
+ * ESP32-S3 AMOLED 1.75C. All use the chip's built-in USB-Serial-JTAG
+ * (303a:1001), so one USB filter covers them.
+ *   capacityCode: JEDEC capacity byte of the flash (0x16 = 4 MB, 0x18 = 16 MB, 0x19 = 32 MB)
+ *   hasLatch: the Life Puck's power latch and button (the Waveshare boards have neither)
+ *   twoChips: the knob's USB-C port reaches a second chip when plugged in the other way
  */
 export const DEVICES = {
   puck: {
     id: "puck", product: "PorgPuck", device: "Life Puck", word: "puck",
-    chip: "ESP32-C3", flashSize: FLASH_SIZE, capacityCode: 0x16, hasLatch: true,
+    chip: "ESP32-C3", flashSize: FLASH_SIZE, capacityCode: 0x16, hasLatch: true, twoChips: false,
     firmwareDir: "firmware/", backupPrefix: "life-puck-backup", guide: "guide.html",
   },
   dial: {
     id: "dial", product: "PorgDial", device: "Waveshare knob", word: "knob",
-    chip: "ESP32-S3", flashSize: 16 * 1024 * 1024, capacityCode: 0x18, hasLatch: false,
+    chip: "ESP32-S3", flashSize: 16 * 1024 * 1024, capacityCode: 0x18, hasLatch: false, twoChips: true,
     firmwareDir: "firmware/dial/", backupPrefix: "waveshare-knob-backup", guide: "guide.html#dial",
+  },
+  amoled: {
+    id: "amoled", product: "PorgPuck", device: "Waveshare AMOLED 1.75\u2033", word: "board",
+    chip: "ESP32-S3", flashSize: 32 * 1024 * 1024, capacityCode: 0x19, hasLatch: false, twoChips: false,
+    firmwareDir: "firmware/amoled/", backupPrefix: "waveshare-amoled-backup", guide: "guide.html#amoled",
   },
 };
 

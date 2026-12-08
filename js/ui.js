@@ -199,10 +199,10 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
   let confirm = null;
   let saved = null;
   let retryButton = null;
-  // The device being installed or restored (DEVICES.puck or DEVICES.dial): names it
+  // The device being installed or restored (DEVICES.puck, .dial or .amoled): names it
   // in the text and picks the steps it needs. Set by the page before the flow runs.
   let dev = DEVICES.puck;
-  const W = () => dev.word;   // "puck" / "knob"
+  const W = () => dev.word;   // "puck" / "knob" / "board"
 
   function log(line) {
     // Local time, matching the time in the backup file name.
@@ -302,6 +302,11 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
       ? [para("Plug the puck into this computer and turn it on. Then click Connect and choose the puck ",
           el("strong", {}, "(USB JTAG/serial debug unit)"), "."),
         para("If the puck isn't in the list, try a different USB-C cable. Some cables only charge.")]
+      : !dev.twoChips
+      ? [para(`Plug the ${W()} into this computer. Then click Connect and choose it `,
+          el("strong", {}, "(USB JTAG/serial debug unit)"), "."),
+        para(`If the ${W()} isn't in the list, hold its BOOT button while you plug it in, then let go. `,
+          "Or try a different USB-C cable: some cables only charge.")]
       : [para("Plug the knob into this computer. Then click Connect and choose the knob ",
           el("strong", {}, "(USB JTAG/serial debug unit)"), "."),
         para(el("strong", {}, "The plug's direction matters."),
@@ -357,7 +362,8 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
     }
     render(`${dev.product} is installed.`, [
       para(dev.hasLatch ? "PorgPuck starts by itself. If the screen stays dark, press the power button."
-        : "PorgDial starts by itself. Turn the dial to count damage."),
+        : dev.twoChips ? "PorgDial starts by itself. Turn the dial to count damage."
+          : "PorgPuck starts by itself. Hold the power button for 2 seconds to switch it off; the BOOT button opens the menu."),
       para(el("strong", {}, "Keep your backup file"), d.fileName ? ` (${d.fileName})` : "",
         ". Store it somewhere safe and private. You need it to go back to the original software."),
       para(`You can unplug the ${W()} now.`),
@@ -432,7 +438,7 @@ export function createView({ mode, refs, cues, bridge, handlers, setBusy }) {
 
   return {
     log,
-    /** Which device the screens talk about (DEVICES.puck or DEVICES.dial). */
+    /** Which device the screens talk about (DEVICES.puck, .dial or .amoled). */
     setDevice(device) { dev = device; log(`device: ${device.product} (${device.device})`); },
     /** Show a standalone screen (used for "unsupported" and load failures). */
     showMessage(title, nodes) { render(title, nodes, { id: "message" }); },

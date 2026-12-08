@@ -106,12 +106,12 @@ async function pickPort({ ui, deps, device, details = {} }) {
     const port = await deps.requestPort();
     const info = deps.portInfo ? deps.portInfo(port) : {};
     if (info?.usbVendorId !== CH340_VID) return port;
-    ui.show("connect", { ...details, ...(device.hasLatch ? { notThisDevice: true } : { flip: true }) });
+    ui.show("connect", { ...details, ...(device.twoChips ? { flip: true } : { notThisDevice: true }) });
   }
 }
 
 /**
- * Connect to a device without a power latch (the Waveshare knob): one connect,
+ * Connect to a device without a power latch (the Waveshare boards): one connect,
  * no button to hold.
  */
 export async function connectPlain(port, { ui, deps, session = { conn: null }, device }) {
@@ -121,7 +121,9 @@ export async function connectPlain(port, { ui, deps, session = { conn: null }, d
     conn = await deps.openLoader(port);
   } catch (e) {
     throw new Error(`Couldn't talk to the ${device.word} (${e && e.message ? e.message : e}). ` +
-      "Unplug it, turn the USB-C plug over at the knob, and try again. Nothing was written.");
+      (device.twoChips ? "Unplug it, turn the USB-C plug over at the knob, and try again."
+        : "Unplug it, hold its BOOT button while you plug it back in, and try again.") +
+      " Nothing was written.");
   }
   session.conn = conn;
   return { runningOpenPuck: true, ...conn };
@@ -286,7 +288,7 @@ export async function runInstall({ ui, deps, signal, now = () => new Date(), dev
 }
 
 /**
- * Restore a full backup file (4 MiB Life Puck, 16 MiB knob) to its device. Never throws.
+ * Restore a full backup file (4 MiB Life Puck, 16 MiB knob, 32 MiB AMOLED) to its device. Never throws.
  * @param {Uint8Array} fileBytes
  * @param {{ui: object, deps: object, signal?: AbortSignal, device?: object}} options
  *   `device` defaults to the one whose flash size matches the file (else the Life Puck).
@@ -306,7 +308,7 @@ export async function runRestore(fileBytes, {
         details: {
           kind: "restore",
           hint: device.hasLatch ? "If the puck stays off, press the power button."
-            : "The knob restarts by itself.",
+            : `The ${device.word} restarts by itself.`,
         },
       });
       return { ok: true };
