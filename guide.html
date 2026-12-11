@@ -23,10 +23,11 @@
 </header>
 <main id="main" class="guide">
   <h1>PorgPuck guide</h1>
-  <p class="subtitle">Porg Depot's Star Wars: Unlimited build of <a href="https://github.com/wavemoran/openpuck">OpenPuck</a>, the free, open-source software for the Life Puck.</p>
+  <p class="subtitle">Porg Depot's Star Wars: Unlimited build of <a href="https://github.com/wavemoran/openpuck">OpenPuck</a>, the free, open-source software for the Life Puck. It also has a <a href="#magic">Magic: The Gathering mode</a>.</p>
   <nav class="card toc" aria-label="Contents">
     <ul class="plain">
       <li><a href="#counting">Counting base damage</a></li>
+      <li><a href="#magic">Magic: The Gathering mode</a></li>
       <li><a href="#two">Two players</a></li>
       <li><a href="#menu">The menu</a></li>
       <li><a href="#power">The power button</a></li>
@@ -50,6 +51,16 @@
     <li>A short line under the number shows which way is up, for numbers like 6 and 9 that read differently upside down.</li>
   </ul>
 
+  <h2 id="magic">Magic: The Gathering mode</h2>
+  <p>To play Magic, open <a href="#settings">Settings</a>, scroll to the bottom and tap <strong>Game</strong> so it says <strong>Magic</strong>. This starts a new game. Tap it again to go back to Star Wars.</p>
+  <ul>
+    <li>A new game starts at 20 life and counts down to 0. Change <strong>Starting life</strong> in Settings (1 to 99, the same for both players), for example to 40 for Commander.</li>
+    <li><strong>Tap the top half</strong> to gain 1 life. <strong>Tap the bottom half</strong> to lose 1. Hold to change by 5.</li>
+    <li>The colors flip with the game: losing life shows in <strong>red</strong> and gaining it in <strong>green</strong>.</li>
+    <li>The porg cries when you lose life, cheers when you gain it, and screams when you are down to 5 or less. At 0 you get the big crying porg.</li>
+    <li>You can gain life above your starting total, up to 99.</li>
+  </ul>
+
   <h2 id="two">Two players</h2>
   <p>Switch to two players in Settings, under <strong>Players</strong>. The screen splits into two halves, one per player, and the bottom half is yours.</p>
   <ul>
@@ -62,7 +73,7 @@
   <h2 id="menu">The menu</h2>
   <p><strong>Press and hold the center of the screen</strong> to open the menu. Touch a corner and lift your finger inside it to pick it. Tap the porg in the middle to close the menu.</p>
   <ul>
-    <li><strong>New game</strong> (top left): starts over right away. Every count goes back to 0, the history is cleared and the timer resets.</li>
+    <li><strong>New game</strong> (top left): starts over right away. Every count goes back to 0 (or to the starting life in Magic mode), the history is cleared and the timer resets.</li>
     <li><strong>Timer</strong> (top right): start, pause or reset the timer, set its length, or turn it off.</li>
     <li><strong>History</strong> (bottom right): every change since the game started, newest first. Quick taps are combined into one row.</li>
     <li><strong>Settings</strong> (bottom left): see <a href="#settings">Settings</a>.</li>
@@ -86,14 +97,15 @@
     <li><strong>Show -/+</strong> (two players only): shows or hides the &minus; and + marks. Tapping the sides still counts when they're hidden.</li>
     <li><strong>Base HP:</strong> each player's base HP, from 1 to 99. Hold &minus; or + to change it quickly.</li>
     <li><strong>Colors:</strong> each player's background and number colors, with porg presets (white, orange and gray) and custom colors.</li>
-    <li><strong>Brightness, Battery, Timer length, Auto-off:</strong> screen brightness, how the battery shows, the timer's length, and when the puck turns itself off.</li>
+    <li><strong>Brightness, Battery, Timer length, Auto-off:</strong> screen brightness, how the battery shows, the timer's length, and when the puck turns itself off. With Battery off, the menu shows the charge under the porg.</li>
+    <li><strong>Game</strong> (at the bottom): Star Wars or <a href="#magic">Magic</a>. In Magic mode, <strong>Starting life</strong> takes the place of Base HP.</li>
   </ul>
   <p>The software version (for example &ldquo;PorgPuck v1.0&rdquo;) shows at the bottom of Settings.</p>
 
   <h2 id="dial">PorgDial (Waveshare knob)</h2>
   <p>PorgDial is PorgPuck for the Waveshare ESP32-S3 1.8&Prime; knob display. Everything above works the same, with a few differences:</p>
   <ul>
-    <li><strong>The dial counts.</strong> Turn it clockwise to add damage (red) and counter-clockwise to heal (green), one per click. Tapping still works too.</li>
+    <li><strong>The dial counts.</strong> Turn it clockwise to add damage (red) and counter-clockwise to heal (green), one per click. Tapping still works too. In <a href="#magic">Magic mode</a> clockwise gains life (green) and counter-clockwise loses it (red).</li>
     <li><strong>Two players:</strong> the dial changes one player at a time. A round orange arrow on the line between the halves points at that player, and a line along the edge of their half shows it too. Tap the arrow, or tap the other player's big number, to switch. Tapping a number never changes it.</li>
     <li><strong>Lists:</strong> in Settings, History and Colors, the dial scrolls. Clockwise moves down.</li>
     <li><strong>Vibration</strong> (in Settings, off at first): a buzz on each click of the dial, and a longer one when a base is destroyed.</li>
